@@ -41,9 +41,9 @@ require_once XOOPS_ROOT_PATH . '/footer.php';
 function list_tad_assignment_menu()
 {
     global $xoopsDB, $xoopsTpl;
-    $now    = xoops_getUserTimestamp(time());
+    $now    = time();
     $sql    = 'SELECT `assn`, `title`, `uid`, `start_date` FROM `' . $xoopsDB->prefix('tad_assignment') . '` WHERE `start_date` < ? AND `end_date` > ? ORDER BY `start_date` DESC';
-    $result = Utility::query($sql, 'ss', [$now, $now]) or Utility::web_error($sql, __FILE__, __LINE__);
+    $result = Utility::query($sql, 'ii', [$now, $now]) or Utility::web_error($sql, __FILE__, __LINE__);
 
     $i    = 0;
     $data = [];
@@ -56,7 +56,7 @@ function list_tad_assignment_menu()
         $data[$i]['assn']       = $assn;
         $data[$i]['title']      = $title;
         $data[$i]['uid_name']   = $uid_name;
-        $data[$i]['start_date'] = date('Y-m-d H:i', xoops_getUserTimestamp($start_date));
+        $data[$i]['start_date'] = !empty($start_date) ? date('Y-m-d H:i', xoops_getUserTimestamp((int) $start_date)) : '';
         $i++;
     }
 
@@ -69,7 +69,7 @@ function tad_assignment_file_form($assn = '')
     global $xoopsTpl;
 
     $DBV = get_tad_assignment($assn);
-    if (empty($DBV)) {
+    if (empty($DBV) || !tad_assignment_is_open($DBV)) {
         redirect_header('index.php', 3, _MD_TAD_ASSIGNMENT_CLOSED);
     }
     foreach ($DBV as $k => $v) {
@@ -92,7 +92,7 @@ function insert_tad_assignment_file()
     }
     $assn       = Request::getInt('assn', 0, 'POST');
     $assignment = get_tad_assignment($assn);
-    if (empty($assignment)) {
+    if (empty($assignment) || !tad_assignment_is_open($assignment)) {
         redirect_header('index.php', 3, _MD_TAD_ASSIGNMENT_CLOSED);
     }
 
@@ -121,16 +121,24 @@ function insert_tad_assignment_file()
 function upload_file($asfsn = '', $assn = '')
 {
     global $xoopsDB, $xoopsModuleConfig;
-    // 1.先做黑名單檢查
+    // 1.先做黑名單檢查（強制合併不可移除的危險副檔名清單）
     // 去除檔名結尾的空白與句點（Windows 存檔時會自動去除，可能繞過副檔名檢查）
     $origName = rtrim((string) ($_FILES['file']['name'] ?? ''), " .\t\r\n\0");
     $ext      = strtolower(trim(pathinfo($origName, PATHINFO_EXTENSION)));
-    // 可依需求加更多的副檔名
-    $forbidden_ext = !empty($xoopsModuleConfig['forbidden']) ? explode(';', (string) $xoopsModuleConfig['forbidden']) : ['php', 'php3', 'php4', 'php5', 'phtml', 'js', 'sh'];
+    // 不可由偏好設定移除的基本危險副檔名（含可執行腳本與可能造成儲存型 XSS 的類型）
+    $mandatory_forbidden = [
+        'php', 'php3', 'php4', 'php5', 'php7', 'php8', 'phtml', 'pht', 'phar', 'phps',
+        'js', 'mjs', 'sh', 'cgi', 'pl', 'asp', 'aspx', 'jsp', 'shtml', 'htaccess', 'htpasswd',
+        'html', 'htm', 'xhtml', 'svg', 'svgz',
+    ];
+    $config_forbidden = !empty($xoopsModuleConfig['forbidden']) ? explode(';', (string) $xoopsModuleConfig['forbidden']) : [];
     // 去除空白並統一小寫，避免設定值含空白或大寫時比對失效
-    $forbidden_ext = array_filter(array_map(static function ($v) {
-        return strtolower(trim($v));
-    }, $forbidden_ext), 'strlen');
+    $forbidden_ext = array_unique(array_merge(
+        $mandatory_forbidden,
+        array_filter(array_map(static function ($v) {
+            return strtolower(trim($v));
+        }, $config_forbidden), 'strlen')
+    ));
     if (in_array($ext, $forbidden_ext, true)) {
         // 刪除黑名單上傳紀錄
         $sql = 'DELETE FROM `' . $xoopsDB->prefix('tad_assignment_file') . '`
@@ -142,24 +150,46 @@ function upload_file($asfsn = '', $assn = '')
     }
 
     // 2. 再載入上傳處理元件
+    tad_assignment_ensure_upload_htaccess();
     require_once XOOPS_ROOT_PATH . '/modules/tadtools/upload/class.upload.php';
     set_time_limit(0);
     ini_set('memory_limit', '220M');
     $handle = new \Verot\Upload\Upload($_FILES['file'], 'zh_TW');
     if ($handle->uploaded) {
-        $handle->file_safe_name     = false;
-        $handle->mime_check         = false;
-        $ext                        = pathinfo($handle->file_src_name, PATHINFO_EXTENSION); // 取得原始副檔名
+        $handle->file_safe_name = false;
+        // 啟用 MIME 白名單驗證（讀取 allow_types.json 或資料表），並明確禁止危險 MIME
+        $allowed_mimes = tad_assignment_get_allowed_mimes();
+        if (!empty($allowed_mimes)) {
+            $handle->mime_check = true;
+            $handle->allowed    = $allowed_mimes;
+        } else {
+            $handle->mime_check = true;
+        }
+        $handle->forbidden = [
+            'text/html',
+            'application/xhtml+xml',
+            'image/svg+xml',
+            'application/x-httpd-php',
+            'text/x-php',
+            'application/x-php',
+            'application/javascript',
+            'text/javascript',
+            'application/x-sh',
+            'application/x-shellscript',
+        ];
+        $raw_ext = pathinfo($handle->file_src_name, PATHINFO_EXTENSION); // 取得原始副檔名
+        $ext     = strtolower(trim($raw_ext, " .\t\r\n\0"));
         // 上傳元件處理後的副檔名也要再檢查一次，避免與前面檢查的檔名不一致
-        if (in_array(strtolower(trim($ext, " .\t\r\n\0")), $forbidden_ext, true) || $ext !== trim($ext, " .\t\r\n\0")) {
+        if (in_array($ext, $forbidden_ext, true) || $raw_ext !== trim($raw_ext, " .\t\r\n\0")) {
             $sql = 'DELETE FROM `' . $xoopsDB->prefix('tad_assignment_file') . '` WHERE `asfsn` = ?';
             Utility::query($sql, 'i', [$asfsn]) or Utility::web_error($sql, __FILE__, __LINE__);
-            redirect_header($_SERVER['PHP_SELF'], 3, sprintf(_MD_TAD_ASSIGNMENT_FORBIDDEN, htmlspecialchars($ext, ENT_QUOTES, 'UTF-8')));
+            redirect_header($_SERVER['PHP_SELF'], 3, sprintf(_MD_TAD_ASSIGNMENT_FORBIDDEN, htmlspecialchars($raw_ext, ENT_QUOTES, 'UTF-8')));
         }
-        $handle->file_new_name_ext  = $ext; // 自動保留副檔名
+        // 新上傳檔案統一以小寫副檔名存檔，避免 Linux 主機大小寫不一致
+        $handle->file_new_name_ext  = $ext;
         $handle->auto_create_dir    = true;
         $handle->file_new_name_body = (int) $asfsn;
-        $handle->process(_TAD_ASSIGNMENT_UPLOAD_DIR . "{$assn}/");
+        $handle->process(_TAD_ASSIGNMENT_UPLOAD_DIR . (int) $assn . '/');
         $now = date('Y-m-d H:i:s');
         if ($handle->processed) {
             $handle->clean();

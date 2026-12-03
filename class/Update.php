@@ -167,4 +167,101 @@ class Update
         return true;
     }
 
+    // 檢查 tad_assignment_file 是否已有 (assn, up_time) 索引
+    public static function chk_file_index()
+    {
+        global $xoopsDB;
+        $sql    = 'SHOW INDEX FROM `' . $xoopsDB->prefix('tad_assignment_file') . "` WHERE Key_name = 'idx_assn_up_time'";
+        $result = $xoopsDB->query($sql);
+        if ($result && $xoopsDB->fetchArray($result)) {
+            return false;
+        }
+
+        return true;
+    }
+
+    // 新增 tad_assignment_file (assn, up_time) 索引
+    public static function go_update_file_index()
+    {
+        global $xoopsDB;
+        $sql = 'ALTER TABLE `' . $xoopsDB->prefix('tad_assignment_file') . '` ADD INDEX `idx_assn_up_time` (`assn`, `up_time`)';
+        $xoopsDB->queryF($sql) or Utility::web_error($sql, __FILE__, __LINE__);
+
+        return true;
+    }
+
+    // 檢查 tad_assignment 的 start_date / end_date 是否仍非整數型別
+    public static function chk_assignment_date_type()
+    {
+        global $xoopsDB;
+        $sql = "SELECT DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '" . $xoopsDB->prefix('tad_assignment') . "' AND COLUMN_NAME = 'start_date'";
+        $result = $xoopsDB->query($sql);
+        if (!$result) {
+            return false;
+        }
+        list($type) = $xoopsDB->fetchRow($result);
+
+        return 'int' !== strtolower((string) $type);
+    }
+
+    // 將 tad_assignment 的 start_date / end_date 轉為 INT(10) UNSIGNED
+    public static function go_update_assignment_date_type()
+    {
+        global $xoopsDB;
+        $table = $xoopsDB->prefix('tad_assignment');
+        // 先清理空值或非純數字資料，避免嚴格模式 ALTER TABLE 失敗
+        $sql1 = "UPDATE `{$table}` SET `start_date` = '0' WHERE `start_date` = '' OR `start_date` NOT REGEXP '^[0-9]+$'";
+        $xoopsDB->queryF($sql1) or Utility::web_error($sql1, __FILE__, __LINE__);
+        $sql2 = "UPDATE `{$table}` SET `end_date` = '0' WHERE `end_date` = '' OR `end_date` NOT REGEXP '^[0-9]+$'";
+        $xoopsDB->queryF($sql2) or Utility::web_error($sql2, __FILE__, __LINE__);
+
+        $sql3 = "ALTER TABLE `{$table}` MODIFY `start_date` INT(10) UNSIGNED NOT NULL DEFAULT 0, MODIFY `end_date` INT(10) UNSIGNED NOT NULL DEFAULT 0";
+        $xoopsDB->queryF($sql3) or Utility::web_error($sql3, __FILE__, __LINE__);
+
+        return true;
+    }
+
+    // 檢查 tad_assignment 是否已有 (start_date, end_date) 索引
+    public static function chk_assignment_date_index()
+    {
+        global $xoopsDB;
+        $sql    = 'SHOW INDEX FROM `' . $xoopsDB->prefix('tad_assignment') . "` WHERE Key_name = 'idx_start_end'";
+        $result = $xoopsDB->query($sql);
+        if ($result && $xoopsDB->fetchArray($result)) {
+            return false;
+        }
+
+        return true;
+    }
+
+    // 新增 tad_assignment (start_date, end_date) 索引
+    public static function go_update_assignment_date_index()
+    {
+        global $xoopsDB;
+        $sql = 'ALTER TABLE `' . $xoopsDB->prefix('tad_assignment') . '` ADD INDEX `idx_start_end` (`start_date`, `end_date`)';
+        $xoopsDB->queryF($sql) or Utility::web_error($sql, __FILE__, __LINE__);
+
+        return true;
+    }
+
+    // 檢查上傳目錄是否已建立 .htaccess 保護
+    public static function chk_upload_htaccess()
+    {
+        $htaccess = XOOPS_ROOT_PATH . '/uploads/tad_assignment/.htaccess';
+
+        return !is_file($htaccess);
+    }
+
+    // 建立上傳目錄 .htaccess 防止繞過權限檢查直接下載
+    public static function go_update_upload_htaccess()
+    {
+        $dir = XOOPS_ROOT_PATH . '/uploads/tad_assignment';
+        Utility::mk_dir($dir);
+        $rules = "<IfModule mod_authz_core.c>\n    Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n    Order allow,deny\n    Deny from all\n</IfModule>\n";
+        @file_put_contents($dir . '/.htaccess', $rules);
+
+        return true;
+    }
+
 }

@@ -8,9 +8,9 @@ if (!class_exists('XoopsModules\Tadtools\Utility')) {
 function tad_new_assignment($options)
 {
     global $xoopsDB;
-    $now = xoops_getUserTimestamp(time());
-    $sql = 'SELECT `assn`, `title`, `uid`, `start_date` FROM `' . $xoopsDB->prefix('tad_assignment') . '` WHERE `start_date` < ? AND `end_date` > ?';
-    $result = Utility::query($sql, 'ss', [$now, $now]) or Utility::web_error($sql, __FILE__, __LINE__);
+    $now = time();
+    $sql = 'SELECT `assn`, `title`, `uid`, `start_date` FROM `' . $xoopsDB->prefix('tad_assignment') . '` WHERE `start_date` < ? AND `end_date` > ? ORDER BY `start_date` DESC';
+    $result = Utility::query($sql, 'ii', [$now, $now]) or Utility::web_error($sql, __FILE__, __LINE__);
 
     $i = 0;
     $block = [];
@@ -23,7 +23,7 @@ function tad_new_assignment($options)
         $block[$i]['assn'] = $assn;
         $block[$i]['title'] = $title;
         $block[$i]['uid_name'] = $uid_name;
-        $block[$i]['start_date'] = date('Y-m-d', (int) $start_date);
+        $block[$i]['start_date'] = !empty($start_date) ? date('Y-m-d', xoops_getUserTimestamp((int) $start_date)) : '';
         $i++;
     }
 

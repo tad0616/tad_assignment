@@ -57,8 +57,8 @@ function list_tad_assignment()
             $uid_name = \XoopsUser::getUnameFromId($uid, 0);
         }
 
-        $start_date = date('Y-m-d H:i', xoops_getUserTimestamp($start_date));
-        $end_date   = date('Y-m-d H:i', xoops_getUserTimestamp($end_date));
+        $start_date = !empty($start_date) ? date('Y-m-d H:i', xoops_getUserTimestamp((int) $start_date)) : '';
+        $end_date   = !empty($end_date) ? date('Y-m-d H:i', xoops_getUserTimestamp((int) $end_date)) : '';
 
         $all_data[$i]['assn']       = $assn;
         $all_data[$i]['title']      = $title;
@@ -80,12 +80,9 @@ function list_tad_assignment()
     $SweetAlert->render('delete_tad_assignment_func', "main.php?op=delete_tad_assignment&XOOPS_TOKEN_REQUEST={$token}&assn=", 'assn');
 }
 
-//刪除tad_assignment某筆資料資料
+//刪除tad_assignment某筆資料（連帶清理繳交紀錄與上傳檔案）
 function delete_tad_assignment($assn = '')
 {
-    global $xoopsDB;
     tad_assignment_check_post_token('main.php');
-    $sql = 'DELETE FROM `' . $xoopsDB->prefix('tad_assignment') . '` WHERE `assn`=?';
-    Utility::query($sql, 'i', [$assn]) or Utility::web_error($sql, __FILE__, __LINE__);
-
+    tad_assignment_delete_assignment((int) $assn);
 }

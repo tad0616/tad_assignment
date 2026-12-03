@@ -5,13 +5,21 @@ use XoopsModules\Tadtools\SweetAlert2;
 use XoopsModules\Tadtools\Utility;
 /*-----------引入檔案區--------------*/
 require_once __DIR__ . '/header.php';
+
+$op    = Request::getString('op');
+$assn  = Request::getInt('assn');
+$asfsn = Request::getInt('asfsn');
+
+// 下載檔案須在輸出頁面 HTML 之前處理，並檢查檢視權限
+if ('download' === $op) {
+    download_tad_assignment_file($asfsn);
+    exit;
+}
+
 $xoopsOption['template_main'] = 'tad_assignment_index.tpl';
 require_once XOOPS_ROOT_PATH . '/header.php';
 
 /*-----------執行動作判斷區----------*/
-$op    = Request::getString('op');
-$assn  = Request::getInt('assn');
-$asfsn = Request::getInt('asfsn');
 
 switch ($op) {
     //刪除資料
@@ -54,7 +62,7 @@ function list_tad_assignment_menu()
         $alldata[$i]['assn']       = $assn;
         $alldata[$i]['title']      = $title;
         $alldata[$i]['uid_name']   = $uid_name;
-        $alldata[$i]['start_date'] = date('Y-m-d H:i', xoops_getUserTimestamp($start_date));
+        $alldata[$i]['start_date'] = !empty($start_date) ? date('Y-m-d H:i', xoops_getUserTimestamp((int) $start_date)) : '';
         $i++;
     }
 
@@ -94,6 +102,7 @@ function list_tad_assignment_file($assn = '')
         }
 
         $data[$i]['sub_name']  = $sub_name;
+        $data[$i]['is_image']  = in_array($sub_name, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'], true);
         $data[$i]['show_name'] = $show_name;
 
         $i++;
@@ -134,12 +143,17 @@ function delete_tad_assignment_file($asfsn = 0)
     }
 
     $filepart = explode('.', (string) $file['file_name']);
-    $sub_name = '';
+    $raw_ext  = '';
     foreach ($filepart as $ff) {
-        $sub_name = mb_strtolower($ff);
+        $raw_ext = $ff;
     }
+    $sub_name = mb_strtolower($raw_ext);
 
+    // 優先刪除小寫副檔名，若不存在則回退檢查原始大小寫副檔名（相容舊檔）
     $file_path = _TAD_ASSIGNMENT_UPLOAD_DIR . (int) $file['assn'] . '/' . (int) $asfsn . '.' . basename($sub_name);
+    if (!is_file($file_path) && $raw_ext !== $sub_name) {
+        $file_path = _TAD_ASSIGNMENT_UPLOAD_DIR . (int) $file['assn'] . '/' . (int) $asfsn . '.' . basename($raw_ext);
+    }
     if (is_file($file_path)) {
         unlink($file_path);
     }
@@ -147,4 +161,82 @@ function delete_tad_assignment_file($asfsn = 0)
     $sql = 'DELETE FROM `' . $xoopsDB->prefix('tad_assignment_file') . '` WHERE `asfsn`=?';
     Utility::query($sql, 'i', [$asfsn]) or Utility::web_error($sql, __FILE__, __LINE__);
 
+}
+
+// 經權限檢查後下載繳交檔案（避免不展示的作業被猜測網址直接下載）
+function download_tad_assignment_file($asfsn = 0)
+{
+    global $xoopsDB, $xoopsUser, $xoopsLogger;
+    $asfsn = (int) $asfsn;
+    if ($asfsn <= 0) {
+        redirect_header('show.php', 3, _NOPERM);
+    }
+
+    $sql    = 'SELECT `asfsn`, `assn`, `file_name` FROM `' . $xoopsDB->prefix('tad_assignment_file') . '` WHERE `asfsn`=?';
+    $result = Utility::query($sql, 'i', [$asfsn]) or Utility::web_error($sql, __FILE__, __LINE__);
+    $file   = $xoopsDB->fetchArray($result);
+    if (empty($file)) {
+        redirect_header('show.php', 3, _NOPERM);
+    }
+
+    $assignment = get_tad_assignment((int) $file['assn']);
+    if (empty($assignment)) {
+        redirect_header('show.php', 3, _NOPERM);
+    }
+
+    $now_uid  = $xoopsUser ? (int) $xoopsUser->uid() : 0;
+    $is_admin = !empty($_SESSION['tad_assignment_adm']);
+    $is_owner = $now_uid > 0 && (int) $assignment['uid'] === $now_uid;
+    if ('1' !== (string) $assignment['show'] && !$is_admin && !$is_owner) {
+        redirect_header('show.php?assn=' . (int) $file['assn'], 3, _NOPERM);
+    }
+
+    $raw_ext  = pathinfo((string) $file['file_name'], PATHINFO_EXTENSION);
+    $sub_name = strtolower($raw_ext);
+    $base_dir = realpath(_TAD_ASSIGNMENT_UPLOAD_DIR);
+    $candidate = _TAD_ASSIGNMENT_UPLOAD_DIR . (int) $file['assn'] . '/' . $asfsn . '.' . basename($sub_name);
+    if (!is_file($candidate) && $raw_ext !== $sub_name) {
+        $candidate = _TAD_ASSIGNMENT_UPLOAD_DIR . (int) $file['assn'] . '/' . $asfsn . '.' . basename($raw_ext);
+    }
+    $real_path = realpath($candidate);
+    if (false === $base_dir || false === $real_path || 0 !== strpos($real_path, $base_dir . DIRECTORY_SEPARATOR) || !is_file($real_path)) {
+        redirect_header('show.php?assn=' . (int) $file['assn'], 3, _MD_TAD_ASSIGNMENT_CLOSED);
+    }
+
+    if (isset($xoopsLogger) && is_object($xoopsLogger)) {
+        $xoopsLogger->activated = false;
+    }
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+
+    // 僅針對安全的圖片與 PDF 允許 inline 預覽，其餘強制 attachment 下載以防範瀏覽器執行腳本
+    $safe_inline_mimes = [
+        'jpg'  => 'image/jpeg',
+        'jpeg' => 'image/jpeg',
+        'png'  => 'image/png',
+        'gif'  => 'image/gif',
+        'webp' => 'image/webp',
+        'bmp'  => 'image/bmp',
+        'pdf'  => 'application/pdf',
+    ];
+    if (isset($safe_inline_mimes[$sub_name])) {
+        $content_type = $safe_inline_mimes[$sub_name];
+        $disposition  = 'inline';
+    } else {
+        $content_type = 'application/octet-stream';
+        $disposition  = 'attachment';
+    }
+
+    $download_name = basename((string) $file['file_name']);
+    $download_name = str_replace(["\r", "\n", '"'], '', $download_name);
+    if ('' === $download_name) {
+        $download_name = $asfsn . ($sub_name !== '' ? '.' . $sub_name : '');
+    }
+
+    header('X-Content-Type-Options: nosniff');
+    header('Content-Type: ' . $content_type);
+    header('Content-Length: ' . filesize($real_path));
+    header('Content-Disposition: ' . $disposition . '; filename="' . $download_name . '"; filename*=UTF-8\'\'' . rawurlencode($download_name));
+    readfile($real_path);
 }

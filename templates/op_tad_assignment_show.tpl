@@ -27,7 +27,7 @@
         <{if $uid|default:0 == $now_uid|default:0}>
           <a href="post.php?op=tad_assignment_form&assn=<{$assn|default:''}>" class="btn btn-warning btn-sm"><i class="fa fa-pencil" aria-hidden="true"></i> <{$smarty.const._TAD_EDIT}></a>
           <{if !$show|default:'1'}>
-          <span class="badge badge-dnager bg-danger"><{$smarty.const._MD_TAD_ASSIGNMENT_HIDE}></span>
+          <span class="badge badge-danger bg-danger"><{$smarty.const._MD_TAD_ASSIGNMENT_HIDE}></span>
           <{/if}>
         <{/if}>
     <{/if}>
@@ -58,7 +58,7 @@
             <{if $now_op=="tad_assignment_show" and $show|default:'1' != "1" and !$smarty.session.tad_assignment_adm|default:false}>
               <{$all.file_name|escape:'html'}>
             <{elseif $now_op=="tad_assignment_show"}>
-            <a href='<{$smarty.const._TAD_ASSIGNMENT_UPLOAD_URL}><{$all.assn}>/<{$all.asfsn}>.<{$all.sub_name|escape:'url'}>'  class="assignment_fancy_<{$assn|default:''}>" rel="group" title="<{$all.author|escape:'html'}> (<{$all.up_time|escape:'html'}>) <{$all.file_name|escape:'html'}>"><{$all.file_name|escape:'html'}></a>
+            <a href='show.php?op=download&amp;asfsn=<{$all.asfsn}>' class="assignment_fancy_<{$assn|default:''}>" <{if $all.is_image|default:false}>data-type="image"<{/if}> rel="group" title="<{$all.author|escape:'html'}> (<{$all.up_time|escape:'html'}>) <{$all.file_name|escape:'html'}>"><{$all.file_name|escape:'html'}></a>
             <{/if}>
           </td>
           <td><{$all.desc|escape:'html'}></td>

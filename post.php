@@ -26,12 +26,6 @@ switch ($op) {
         tad_assignment_form($assn);
         break;
 
-    //刪除資料
-    case 'delete_tad_assignment':
-        delete_tad_assignment($assn);
-        header('location: index.php');
-        exit;
-
     //更新資料
     case 'update_tad_assignment':
         update_tad_assignment($assn);
@@ -63,8 +57,8 @@ function tad_assignment_form($assn = '')
     $assn       = (!isset($DBV['assn'])) ? '' : $DBV['assn'];
     $title      = (!isset($DBV['title'])) ? '' : $DBV['title'];
     $passwd     = (!isset($DBV['passwd'])) ? '' : $DBV['passwd'];
-    $start_date = (!isset($DBV['start_date'])) ? date('Y-m-d H:i', xoops_getUserTimestamp(time())) : date('Y-m-d H:i', xoops_getUserTimestamp($DBV['start_date']));
-    $end_date   = (!isset($DBV['end_date'])) ? date('Y-m-d H:i', xoops_getUserTimestamp(time() + 86400)) : date('Y-m-d H:i', xoops_getUserTimestamp($DBV['end_date']));
+    $start_date = empty($DBV['start_date']) ? date('Y-m-d H:i', xoops_getUserTimestamp(time())) : date('Y-m-d H:i', xoops_getUserTimestamp((int) $DBV['start_date']));
+    $end_date   = empty($DBV['end_date']) ? date('Y-m-d H:i', xoops_getUserTimestamp(time() + 86400)) : date('Y-m-d H:i', xoops_getUserTimestamp((int) $DBV['end_date']));
     $note       = (!isset($DBV['note'])) ? '' : $DBV['note'];
     $uid        = (!isset($DBV['uid'])) ? '' : $DBV['uid'];
     $show       = (!isset($DBV['show'])) ? '1' : $DBV['show'];
@@ -99,7 +93,7 @@ function insert_tad_assignment()
     $uid = $xoopsUser ? $xoopsUser->uid() : 0;
     list($start_date, $end_date) = get_tad_assignment_post_dates();
     $sql = 'INSERT INTO `' . $xoopsDB->prefix('tad_assignment') . '` (`title`, `passwd`, `start_date`, `end_date`, `note`, `uid`, `show`) VALUES (?, ?, ?, ?, ?, ?, ?)';
-    Utility::query($sql, 'sssssis', [Request::getText('title', '', 'POST'), Request::getText('passwd', '', 'POST'), $start_date, $end_date, Request::getText('note', '', 'POST'), $uid, get_tad_assignment_post_show()]) or Utility::web_error($sql, __FILE__, __LINE__);
+    Utility::query($sql, 'ssiisis', [Request::getText('title', '', 'POST'), Request::getText('passwd', '', 'POST'), $start_date, $end_date, Request::getText('note', '', 'POST'), $uid, get_tad_assignment_post_show()]) or Utility::web_error($sql, __FILE__, __LINE__);
 
     //取得最後新增資料的流水編號
     $assn = $xoopsDB->getInsertId();
@@ -121,14 +115,14 @@ function update_tad_assignment($assn = '')
     }
     list($start_date, $end_date) = get_tad_assignment_post_dates();
 
-    $sql = 'UPDATE `' . $xoopsDB->prefix('tad_assignment') . '` SET `title` = ?, `passwd` = ?, `start_date` = ?, `end_date` = ?, `note` = ?, `uid` = ?, `show` = ? WHERE `assn` = ?';
-    Utility::query($sql, 'sssssisi', [
+    // 保留原建立者 uid，不因管理者修改而覆寫
+    $sql = 'UPDATE `' . $xoopsDB->prefix('tad_assignment') . '` SET `title` = ?, `passwd` = ?, `start_date` = ?, `end_date` = ?, `note` = ?, `show` = ? WHERE `assn` = ?';
+    Utility::query($sql, 'ssiissi', [
         Request::getText('title', '', 'POST'),
         Request::getText('passwd', '', 'POST'),
         $start_date,
         $end_date,
         Request::getText('note', '', 'POST'),
-        $uid,
         get_tad_assignment_post_show(),
         $assn,
     ]) or Utility::web_error($sql, __FILE__, __LINE__);
@@ -136,14 +130,19 @@ function update_tad_assignment($assn = '')
     return $assn;
 }
 
-//取得並檢查表單送來的開始與截止時間
+//取得並檢查表單送來的開始與截止時間（將使用者時區時間轉回伺服器時間戳儲存）
 function get_tad_assignment_post_dates()
 {
+    global $xoopsUser;
     $start_date = strtotime(Request::getString('start_date', '', 'POST'));
     $end_date   = strtotime(Request::getString('end_date', '', 'POST'));
     if (false === $start_date || false === $end_date) {
         redirect_header('post.php', 3, _MD_TAD_ASSIGNMENT_DATE_ERROR);
     }
+
+    $userTZ     = $xoopsUser ? (float) $xoopsUser->getVar('timezone_offset') : null;
+    $start_date = (int) userTimeToServerTime($start_date, $userTZ);
+    $end_date   = (int) userTimeToServerTime($end_date, $userTZ);
 
     return [$start_date, $end_date];
 }

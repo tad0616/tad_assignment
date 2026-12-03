@@ -3,12 +3,13 @@ CREATE TABLE `tad_assignment` (
   `assn` smallint(5) unsigned NOT NULL auto_increment,
   `title` varchar(255) NOT NULL default '',
   `passwd` varchar(255) NOT NULL default '',
-  `start_date` varchar(255) NOT NULL default '',
-  `end_date` varchar(255) NOT NULL default '',
+  `start_date` int(10) unsigned NOT NULL default 0,
+  `end_date` int(10) unsigned NOT NULL default 0,
   `note` text NOT NULL,
   `uid` mediumint(8) unsigned NOT NULL default 0,
   `show` enum('1','0') NOT NULL default '1',
-  PRIMARY KEY  (`assn`)
+  PRIMARY KEY  (`assn`),
+  KEY `idx_start_end` (`start_date`, `end_date`)
 ) ENGINE=MyISAM DEFAULT CHARSET=utf8;
 
 
@@ -27,7 +28,8 @@ CREATE TABLE `tad_assignment_file` (
   `score` tinyint(3) unsigned NOT NULL default 0,
   `comment` text NOT NULL,
   `up_time` datetime,
-  PRIMARY KEY  (`asfsn`)
+  PRIMARY KEY  (`asfsn`),
+  KEY `idx_assn_up_time` (`assn`, `up_time`)
 ) ENGINE=MyISAM DEFAULT CHARSET=utf8;
 
 
