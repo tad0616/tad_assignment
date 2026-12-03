@@ -37,3 +37,5 @@ define('_MD_TAD_ASSIGNMENT_DISPLAY_YES', 'that other people can view');
 define('_MD_TAD_ASSIGNMENT_DISPLAY_NO', 'No, don\' show it to others');
 define('_MD_TAD_ASSIGNMENT_NO_PERM', 'No permission to create an upload job');
 define('_MD_TAD_ASSIGNMENT_FORBIDDEN', 'Uploading is not allowed due to security reasons.%s files.');
+define('_MD_TAD_ASSIGNMENT_CLOSED', 'This upload topic does not exist.');
+define('_MD_TAD_ASSIGNMENT_DATE_ERROR', 'The start or end time format is invalid.');

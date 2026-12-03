@@ -9,7 +9,7 @@
         <option value=''><{$smarty.const._MD_TAD_ASSIGNMENT_SELECT_ASSN}></option>
         <{if $select_assn_all|default:false}>
           <{foreach from=$select_assn_all item=data}>
-            <option value='<{$data.assn}>' <{if $assn==$data.assn}>selected<{/if}>><{$data.start_date}> <{$data.title}> (<{$data.uid_name}>) </option>
+            <option value='<{$data.assn}>' <{if $assn==$data.assn}>selected<{/if}>><{$data.start_date}> <{$data.title|escape:'html'}> (<{$data.uid_name}>) </option>
           <{/foreach}>
         <{/if}>
       </select>
@@ -20,13 +20,13 @@
 <div style="margin-top: 30px;">
   <{if $title|default:false}>
     <h2 class="d-inline-block">
-      <{$title|default:''}>
+      <{$title|default:''|escape:'html'}>
     </h2>
     <{if $assn|default:false}>
       <a href="index.php?assn=<{$assn|default:''}>" class="btn btn-primary btn-sm"><i class="fa fa-upload" aria-hidden="true"></i> <{$smarty.const._MD_TAD_ASSIGNMENT_SAVE}></a>
-        <{if $uid==$now_uid}>
+        <{if $uid|default:0 == $now_uid|default:0}>
           <a href="post.php?op=tad_assignment_form&assn=<{$assn|default:''}>" class="btn btn-warning btn-sm"><i class="fa fa-pencil" aria-hidden="true"></i> <{$smarty.const._TAD_EDIT}></a>
-          <{if !$show}>
+          <{if !$show|default:'1'}>
           <span class="badge badge-dnager bg-danger"><{$smarty.const._MD_TAD_ASSIGNMENT_HIDE}></span>
           <{/if}>
         <{/if}>
@@ -34,7 +34,7 @@
   <{/if}>
 </div>
 
-<{if !$show && !$smarty.session.tad_assignment_adm|default:false && $assn|default:'' && $uid!=$now_uid}>
+<{if !$show|default:'1' && !$smarty.session.tad_assignment_adm|default:false && $assn|default:'' && $uid|default:0 != $now_uid|default:0}>
   <h2 class="sr-only visually-hidden"><{$smarty.const._MD_TAD_ASSIGNMENT_HIDE}></h2>
   <div class="alert alert-warning">
     <h3><{$smarty.const._MD_TAD_ASSIGNMENT_HIDE}></h3>
@@ -53,16 +53,16 @@
       <tbody>
       <{foreach from=$file_data item=all}>
         <tr>
-          <td><{$all.up_time}></td>
+          <td><{$all.up_time|escape:'html'}></td>
           <td>
-            <{if $now_op=="tad_assignment_show" and $show!="1" and !$smarty.session.tad_assignment_adm}>
-              <{$all.file_name}>
+            <{if $now_op=="tad_assignment_show" and $show|default:'1' != "1" and !$smarty.session.tad_assignment_adm|default:false}>
+              <{$all.file_name|escape:'html'}>
             <{elseif $now_op=="tad_assignment_show"}>
-            <a href='<{$smarty.const._TAD_ASSIGNMENT_UPLOAD_URL}><{$all.assn}>/<{$all.asfsn}>.<{$all.sub_name}>'  class="assignment_fancy_<{$assn|default:''}>" rel="group" title="<{$all.author}> (<{$all.up_time}>) <{$all.file_name}>"><{$all.file_name}></a>
+            <a href='<{$smarty.const._TAD_ASSIGNMENT_UPLOAD_URL}><{$all.assn}>/<{$all.asfsn}>.<{$all.sub_name|escape:'url'}>'  class="assignment_fancy_<{$assn|default:''}>" rel="group" title="<{$all.author|escape:'html'}> (<{$all.up_time|escape:'html'}>) <{$all.file_name|escape:'html'}>"><{$all.file_name|escape:'html'}></a>
             <{/if}>
           </td>
-          <td><{$all.desc}></td>
-          <td><{$all.author}></td>
+          <td><{$all.desc|escape:'html'}></td>
+          <td><{$all.author|escape:'html'}></td>
           <{if $smarty.session.tad_assignment_adm|default:false}>
           <td>
             <a href="javascript:delete_func(<{$all.asfsn}>);" class="btn btn-sm btn-xs btn-danger"><i class="fa fa-trash" aria-hidden="true"></i> <{$smarty.const._TAD_DEL}></a>

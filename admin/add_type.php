@@ -1,6 +1,6 @@
 <?php
 use Xmf\Request;
-use XoopsModules\Tadtools\SweetAlert;
+use XoopsModules\Tadtools\SweetAlert2;
 use XoopsModules\Tadtools\Utility;
 /*-----------引入檔案區--------------*/
 $xoopsOption['template_main'] = 'tad_assignment_admin.tpl';
@@ -45,17 +45,23 @@ function add_type_form()
     $sql    = 'SELECT * FROM `' . $xoopsDB->prefix('tad_assignment_types') . '` ORDER BY `type`';
     $result = Utility::query($sql) or Utility::web_error($sql, __FILE__, __LINE__);
 
-    $i = 0;
+    $i      = 0;
+    $added  = Request::getString('t', '', 'GET');
     while (list($type) = $xoopsDB->fetchRow($result)) {
-        $safe_type       = htmlspecialchars($type, ENT_QUOTES, 'UTF-8');
-        $all[$i]['type'] = (\Xmf\Request::hasVar('t') && $_GET['t'] == $type) ? "<b style='color:red;'>{$safe_type}</b>" : $safe_type;
+        $safe_type           = htmlspecialchars($type, ENT_QUOTES, 'UTF-8');
+        $all[$i]['type']     = ('' !== $added && $added === $type) ? "<b style='color:red;'>{$safe_type}</b>" : $safe_type;
+        $all[$i]['raw_type'] = $type;
         $i++;
 
     }
     $xoopsTpl->assign('all', $all);
+    $xoopsTpl->assign('token_form', $GLOBALS['xoopsSecurity']->getTokenHTML());
 
-    $SweetAlert = new SweetAlert();
-    $SweetAlert->render('delete_type_func', "add_type.php?op=del_type&type=", 'ftype');
+    // 刪除改用 POST 送出，Token 放在 POST 內容中
+    $token      = $GLOBALS['xoopsSecurity']->createToken();
+    $SweetAlert = new SweetAlert2();
+    $SweetAlert->setVar('method', 'post');
+    $SweetAlert->render('delete_type_func', "add_type.php?op=del_type&XOOPS_TOKEN_REQUEST={$token}&type=", 'ftype');
 }
 
 function is_valid_mime_type($type, $allow_wildcard = false)
@@ -74,6 +80,7 @@ function is_valid_mime_type($type, $allow_wildcard = false)
 function add_type()
 {
     global $xoopsDB;
+    tad_assignment_check_post_token('add_type.php');
 
     if (
         empty($_FILES['file']['tmp_name']) ||
@@ -114,6 +121,7 @@ function add_type()
 function del_type($type = '')
 {
     global $xoopsDB;
+    tad_assignment_check_post_token('add_type.php');
     $sql = 'DELETE FROM `' . $xoopsDB->prefix('tad_assignment_types') . '` WHERE `type`=?';
     Utility::query($sql, 's', [$type]) or Utility::web_error($sql, __FILE__, __LINE__);
 

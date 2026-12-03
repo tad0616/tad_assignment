@@ -84,6 +84,7 @@ function tad_assignment_form($assn = '')
     $xoopsTpl->assign('end_date', $end_date);
     $xoopsTpl->assign('show', $show);
     $xoopsTpl->assign('op', $op);
+    $xoopsTpl->assign('token_form', $GLOBALS['xoopsSecurity']->getTokenHTML());
     $xoTheme->addScript('modules/tadtools/My97DatePicker/WdatePicker.js');
     // $xoTheme->addStylesheet('modules/tadtools/css/font-awesome/css/font-awesome.css');
     $FormValidator = new FormValidator("#myForm", false);
@@ -94,11 +95,11 @@ function tad_assignment_form($assn = '')
 function insert_tad_assignment()
 {
     global $xoopsDB, $xoopsUser;
-    $uid        = $xoopsUser->uid();
-    $start_date = strtotime($_POST['start_date']);
-    $end_date   = strtotime($_POST['end_date']);
-    $sql        = 'INSERT INTO `' . $xoopsDB->prefix('tad_assignment') . '` (`title`, `passwd`, `start_date`, `end_date`, `note`, `uid`, `show`) VALUES (?, ?, ?, ?, ?, ?, ?)';
-    Utility::query($sql, 'sssssis', [$_POST['title'], $_POST['passwd'], $start_date, $end_date, $_POST['note'], $uid, $_POST['show']]) or Utility::web_error($sql, __FILE__, __LINE__);
+    tad_assignment_check_post_token('post.php');
+    $uid = $xoopsUser ? $xoopsUser->uid() : 0;
+    list($start_date, $end_date) = get_tad_assignment_post_dates();
+    $sql = 'INSERT INTO `' . $xoopsDB->prefix('tad_assignment') . '` (`title`, `passwd`, `start_date`, `end_date`, `note`, `uid`, `show`) VALUES (?, ?, ?, ?, ?, ?, ?)';
+    Utility::query($sql, 'sssssis', [Request::getText('title', '', 'POST'), Request::getText('passwd', '', 'POST'), $start_date, $end_date, Request::getText('note', '', 'POST'), $uid, get_tad_assignment_post_show()]) or Utility::web_error($sql, __FILE__, __LINE__);
 
     //取得最後新增資料的流水編號
     $assn = $xoopsDB->getInsertId();
@@ -110,21 +111,45 @@ function insert_tad_assignment()
 function update_tad_assignment($assn = '')
 {
     global $xoopsDB, $xoopsUser;
-    $uid        = $xoopsUser->uid();
-    $start_date = strtotime($_POST['start_date']);
-    $end_date   = strtotime($_POST['end_date']);
+    tad_assignment_check_post_token('post.php');
+    $uid = $xoopsUser ? $xoopsUser->uid() : 0;
+
+    // 伺服器端確認：只有建立者或模組管理者可以修改
+    $DBV = get_tad_assignment($assn);
+    if (empty($DBV) || ((int) $DBV['uid'] !== (int) $uid && empty($_SESSION['tad_assignment_adm']))) {
+        redirect_header('index.php', 3, _MD_TAD_ASSIGNMENT_NO_PERM);
+    }
+    list($start_date, $end_date) = get_tad_assignment_post_dates();
 
     $sql = 'UPDATE `' . $xoopsDB->prefix('tad_assignment') . '` SET `title` = ?, `passwd` = ?, `start_date` = ?, `end_date` = ?, `note` = ?, `uid` = ?, `show` = ? WHERE `assn` = ?';
     Utility::query($sql, 'sssssisi', [
-        $_POST['title'],
-        $_POST['passwd'],
+        Request::getText('title', '', 'POST'),
+        Request::getText('passwd', '', 'POST'),
         $start_date,
         $end_date,
-        $_POST['note'],
+        Request::getText('note', '', 'POST'),
         $uid,
-        $_POST['show'],
+        get_tad_assignment_post_show(),
         $assn,
     ]) or Utility::web_error($sql, __FILE__, __LINE__);
 
     return $assn;
+}
+
+//取得並檢查表單送來的開始與截止時間
+function get_tad_assignment_post_dates()
+{
+    $start_date = strtotime(Request::getString('start_date', '', 'POST'));
+    $end_date   = strtotime(Request::getString('end_date', '', 'POST'));
+    if (false === $start_date || false === $end_date) {
+        redirect_header('post.php', 3, _MD_TAD_ASSIGNMENT_DATE_ERROR);
+    }
+
+    return [$start_date, $end_date];
+}
+
+//取得是否展示的設定，只接受 1 或 0
+function get_tad_assignment_post_show()
+{
+    return '0' === Request::getString('show', '1', 'POST') ? '0' : '1';
 }

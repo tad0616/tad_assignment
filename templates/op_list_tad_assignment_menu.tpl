@@ -9,12 +9,12 @@
       <select onChange="window.location.href='index.php?assn='+this.value" class="form-control form-select" title="select assignment">
         <option value=''><{$smarty.const._MD_TAD_ASSIGNMENT_SELECT_ASSN}></option>
         <{foreach from=$all item=data}>
-          <option value='<{$data.assn}>' <{if $assn==$data.assn}>selected<{/if}>><{$data.start_date}> <{$data.title}> (<{$data.uid_name}>) </option>
+          <option value='<{$data.assn}>' <{if $assn|default:0 == $data.assn}>selected<{/if}>><{$data.start_date}> <{$data.title|escape:'html'}> (<{$data.uid_name}>) </option>
         <{/foreach}>
       </select>
     </div>
   </div>
-<{elseif $smarty.session.tad_assignment_adm}>
+<{elseif $smarty.session.tad_assignment_adm|default:false}>
   <h2 class="sr-only visually-hidden"><{$smarty.const._MD_TAD_ASSIGNMENT_EMPTY}></h2>
   <div class="jumbotron bg-light p-5 rounded-lg m-3">
     <{$smarty.const._MD_TAD_ASSIGNMENT_EMPTY}>

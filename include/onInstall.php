@@ -1,4 +1,5 @@
 <?php
+defined('XOOPS_ROOT_PATH') || exit('Restricted access');
 
 use XoopsModules\Tadtools\Utility;
 if (!class_exists('XoopsModules\Tadtools\Utility')) {

@@ -22,8 +22,8 @@
       <{foreach from=$all_data item=as}>
         <tr>
           <td><{$as.assn}></td>
-          <td><a href="../show.php?assn=<{$as.assn}>"><{$as.title}></a></td>
-          <td><{$as.passwd}></td>
+          <td><a href="../show.php?assn=<{$as.assn}>"><{$as.title|escape:'html'}></a></td>
+          <td><{$as.passwd|escape:'html'}></td>
           <td><{$as.start_date}></td>
           <td><{$as.end_date}></td>
           <td><{$as.uid_name}></td>

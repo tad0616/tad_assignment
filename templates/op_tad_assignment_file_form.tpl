@@ -1,4 +1,4 @@
-<h2><{$title|default:''}></h2>
+<h2><{$title|default:''|escape:'html'}></h2>
 <form action="index.php" method="post" id="myForm" enctype="multipart/form-data" class="form-horizontal" role="form">
   <{if $note|default:false}>
     <div class="alert alert-info">
@@ -44,6 +44,7 @@
   <div class="bar">
       <input type="hidden" name="assn" value="<{$assn|default:''}>">
       <input type="hidden" name="op" value="insert_tad_assignment_file">
+      <{$token_form|default:''}>
       <button type="submit"  class="btn btn-primary"><i class="fa fa-upload" aria-hidden="true"></i>
         <{$smarty.const._TAD_SAVE}></button>
   </div>

@@ -1,6 +1,6 @@
 <?php
 use Xmf\Request;
-use XoopsModules\Tadtools\SweetAlert;
+use XoopsModules\Tadtools\SweetAlert2;
 use XoopsModules\Tadtools\Utility;
 
 /*-----------引入檔案區--------------*/
@@ -73,14 +73,18 @@ function list_tad_assignment()
     $xoopsTpl->assign('all_data', $all_data);
     $xoopsTpl->assign('bar', $bar);
 
-    $SweetAlert = new SweetAlert();
-    $SweetAlert->render('delete_tad_assignment_func', "main.php?op=delete_tad_assignment&assn=", 'assn');
+    // 刪除改用 POST 送出，Token 放在 POST 內容中
+    $token      = $GLOBALS['xoopsSecurity']->createToken();
+    $SweetAlert = new SweetAlert2();
+    $SweetAlert->setVar('method', 'post');
+    $SweetAlert->render('delete_tad_assignment_func', "main.php?op=delete_tad_assignment&XOOPS_TOKEN_REQUEST={$token}&assn=", 'assn');
 }
 
 //刪除tad_assignment某筆資料資料
 function delete_tad_assignment($assn = '')
 {
     global $xoopsDB;
+    tad_assignment_check_post_token('main.php');
     $sql = 'DELETE FROM `' . $xoopsDB->prefix('tad_assignment') . '` WHERE `assn`=?';
     Utility::query($sql, 'i', [$assn]) or Utility::web_error($sql, __FILE__, __LINE__);
 

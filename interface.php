@@ -1,12 +1,9 @@
 <?php
-//判斷是否對該模組有管理權限
-if (!isset($_SESSION['tad_assignment_adm'])) {
-    $_SESSION['tad_assignment_adm'] = $xoopsUser ? $xoopsUser->isAdmin() : false;
-}
+defined('XOOPS_ROOT_PATH') || exit('Restricted access');
+//判斷是否對該模組有管理權限（每次重新判斷，避免登入前後沿用舊的權限）
+$_SESSION['tad_assignment_adm'] = $xoopsUser ? $xoopsUser->isAdmin() : false;
 //取得目前使用者的群組編號
-if (!isset($_SESSION['xoopsUserGroups']) or $_SESSION['xoopsUserGroups'] === []) {
-    $_SESSION['xoopsUserGroups'] = $xoopsUser ? $xoopsUser->getGroups() : [XOOPS_GROUP_ANONYMOUS];
-}
+$_SESSION['xoopsUserGroups'] = $xoopsUser ? $xoopsUser->getGroups() : [XOOPS_GROUP_ANONYMOUS];
 
 $interface_menu[_MD_TAD_ASSIGNMENT_INDEX] = 'index.php';
 $interface_icon[_MD_TAD_ASSIGNMENT_INDEX] = "fa-upload";

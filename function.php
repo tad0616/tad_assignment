@@ -1,5 +1,7 @@
 <?php
+use Xmf\Request;
 use XoopsModules\Tadtools\Utility;
+defined('XOOPS_ROOT_PATH') || exit('Restricted access');
 xoops_loadLanguage('main', 'tadtools');
 
 define('_TAD_ASSIGNMENT_UPLOAD_DIR', XOOPS_ROOT_PATH . '/uploads/tad_assignment/');
@@ -20,3 +22,13 @@ function get_tad_assignment($assn = '')
 
     return $data;
 }
+
+//會改變資料的動作只接受 POST，並驗證 XOOPS Token
+function tad_assignment_check_post_token($redirect_url = 'index.php')
+{
+    if ('POST' !== Request::getMethod() || !$GLOBALS['xoopsSecurity']->check()) {
+        $errors = $GLOBALS['xoopsSecurity']->getErrors();
+        redirect_header($redirect_url, 3, $errors ? implode('<br>', $errors) : _NOPERM);
+    }
+}
+
